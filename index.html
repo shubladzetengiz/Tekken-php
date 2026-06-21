@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tekken 8 Ultimate Counter</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --tekken-red: #ff3344;
+      --tekken-blue: #00ccff;
+      --bg-dark: #0a0a0c;
+      --bg-panel: #141419;
+    }
+
+    html, body {
+      height: 100%; margin: 0;
+      background-color: var(--bg-dark);
+      font-family: 'Orbitron', sans-serif;
+      user-select: none; -webkit-user-select: none;
+      color: #fff; overflow: hidden;
+    }
+    body { display: flex; flex-direction: column; position: relative; }
+
+    .counter-zone { display: flex; flex: 1; height: 100%; position: relative; }
+
+    .half {
+      flex: 1; display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      cursor: pointer; transition: background 0.2s ease, transform 0.1s ease;
+      padding: 20px;
+    }
+    .half:active { transform: scale(0.99); }
+
+    .left  { background: linear-gradient(135deg,#1a0507,#4a0d12); color: var(--tekken-red); }
+    .left:hover  { background: linear-gradient(135deg,#25080a,#5e1117); }
+    .right { background: linear-gradient(135deg,#050f1a,#0d294a); color: var(--tekken-blue); }
+    .right:hover { background: linear-gradient(135deg,#081729,#113661); }
+
+    .score {
+      font-size: clamp(5rem,20vw,12rem);
+      font-weight: 900;
+      text-shadow: 0 0 30px currentColor;
+      line-height: 1;
+    }
+    .player-label {
+      font-size: clamp(1.2rem,4vw,2.5rem);
+      letter-spacing: 2px; font-weight: 700;
+      text-transform: uppercase; margin-bottom: 10px;
+      max-width: 90%; text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .controls-top {
+      position: absolute; top: 15px; left: 50%;
+      transform: translateX(-50%); z-index: 10;
+      display: flex; gap: 8px; width: 95%;
+      justify-content: center; flex-wrap: wrap;
+    }
+
+    .btn-tekken {
+      background: rgba(0,0,0,0.85);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem; letter-spacing: 1px;
+      padding: 10px 16px; backdrop-filter: blur(5px);
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-tekken:hover { background:#fff; color:#000; box-shadow:0 0 15px rgba(255,255,255,0.6); }
+    .btn-save  { border-color:#28a745; color:#28a745; }
+    .btn-save:hover  { background:#28a745; color:#fff; box-shadow:0 0 15px rgba(40,167,69,0.6); }
+
+    .room-footer {
+      position: absolute; bottom: 10px; left: 50%;
+      transform: translateX(-50%); z-index: 5;
+      font-size: 0.75rem; color: rgba(255,255,255,0.4);
+      letter-spacing: 2px; text-transform: uppercase;
+      pointer-events: none; background: rgba(0,0,0,0.5);
+      padding: 2px 10px; border-radius: 10px;
+    }
+
+    /* Точка статуса */
+    .conn-dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; margin-right: 6px;
+      background: #28a745; box-shadow: 0 0 6px #28a745;
+      transition: background .3s, box-shadow .3s;
+    }
+    .conn-dot.offline { background:#dc3545; box-shadow:0 0 6px #dc3545; }
+    .conn-dot.syncing { background:#ffc107; box-shadow:0 0 6px #ffc107; animation:pulse .8s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    @media (max-width:576px) {
+      .btn-tekken span { display:none; }
+      .btn-tekken { font-size:1.2rem; padding:8px 14px; }
+      .controls-top { top:10px; }
+    }
+
+    /* Setup overlay */
+    .overlay-screen {
+      position: fixed; top:0; left:0; width:100%; height:100%;
+      background: rgba(5,5,8,0.97); z-index:100;
+      display: flex; justify-content:center; align-items:center;
+      backdrop-filter: blur(10px); padding: 20px;
+    }
+    .setup-box {
+      background: var(--bg-panel); border: 2px solid #333;
+      padding: 30px; border-radius: 4px; width: 100%; max-width: 500px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    }
+    .setup-title {
+      font-weight:900; letter-spacing:3px; text-align:center; margin-bottom:25px;
+      background: linear-gradient(45deg,#fff,#888);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    }
+    .input-dark {
+      background:#1c1c24; border:1px solid #444; color:#fff;
+      font-family:'Orbitron',sans-serif; padding:12px; letter-spacing:1px;
+    }
+    .input-dark:focus {
+      background:#252530; color:#fff; border-color:var(--tekken-blue);
+      box-shadow:0 0 10px rgba(0,204,255,0.3);
+    }
+
+    /* Известные комнаты — чипы */
+    .known-rooms { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .room-chip {
+      background:#1c1c24; border:1px solid #333; color:#aaa;
+      font-size:0.7rem; padding:4px 10px; border-radius:20px;
+      cursor:pointer; font-family:'Orbitron',sans-serif;
+      letter-spacing:1px; transition:all .2s;
+    }
+    .room-chip:hover { border-color:var(--tekken-blue); color:#fff; }
+
+    /* Modal */
+    .modal-stats-content {
+      background:var(--bg-panel); color:#fff;
+      border:1px solid #333; font-family:'Orbitron',sans-serif;
+    }
+    .modal-header { border-bottom:1px solid #222; }
+    .modal-footer { border-top:1px solid #222; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+
+    .stat-badge {
+      background:#1c1c24; padding:10px; margin-bottom:8px;
+      border-left:3px solid #555; display:flex;
+      justify-content:space-between; font-size:.9rem;
+    }
+    .history-table { width:100%; color:#ccc; font-size:.85rem; }
+    .history-table th { color:#666; text-transform:uppercase; font-size:.75rem; padding-bottom:10px; border-bottom:1px solid #333; }
+    .history-table td { padding:10px 4px; border-bottom:1px solid #222; }
+
+    /* Toast */
+    #toast-box { position:fixed; bottom:40px; left:50%; transform:translateX(-50%); z-index:9999; pointer-events:none; }
+    .toast-msg {
+      background:rgba(20,20,25,0.95); border:1px solid #333; color:#fff;
+      font-family:'Orbitron',sans-serif; font-size:.8rem; letter-spacing:1px;
+      padding:10px 20px; border-radius:4px; margin-top:8px;
+      opacity:0; transition:opacity .3s;
+    }
+    .toast-msg.show  { opacity:1; }
+    .toast-msg.ok    { border-color:#28a745; color:#28a745; }
+    .toast-msg.err   { border-color:var(--tekken-red); color:var(--tekken-red); }
+
+    .d-none { display:none !important; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ ЭКРАН НАСТРОЙКИ ═══════════ -->
+<div id="setup-screen" class="overlay-screen">
+  <div class="setup-box">
+    <h3 class="setup-title">КОНФИГУРАЦИЯ МАТЧА</h3>
+
+    <div class="mb-3">
+      <label class="form-label" style="color:#aaa;font-weight:bold;letter-spacing:1px;font-size:.85rem;">НАЗВАНИЕ КОМНАТЫ</label>
+      <input type="text" id="room-id-input" class="form-control input-dark" placeholder="Например: pool_a" autocomplete="off">
+      <div class="known-rooms" id="known-rooms-list"></div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label" style="color:var(--tekken-red);font-weight:bold;letter-spacing:1px;font-size:.85rem;">ЛЕВЫЙ УГОЛ (КРАСНЫЙ)</label>
+      <input type="text" id="p1-name-input" class="form-control input-dark" placeholder="Имя Бойца 1" list="fighters-list" autocomplete="off">
+    </div>
+
+    <div class="mb-4">
+      <label class="form-label" style="color:var(--tekken-blue);font-weight:bold;letter-spacing:1px;font-size:.85rem;">ПРАВЫЙ УГОЛ (СИНИЙ)</label>
+      <input type="text" id="p2-name-input" class="form-control input-dark" placeholder="Имя Бойца 2" list="fighters-list" autocomplete="off">
+    </div>
+
+    <datalist id="fighters-list"></datalist>
+
+    <div id="server-status" style="text-align:center;font-size:.7rem;color:#666;margin-bottom:12px;letter-spacing:1px;">
+      <span class="conn-dot syncing"></span>ПОДКЛЮЧЕНИЕ К СЕРВЕРУ...
+    </div>
+
+    <button id="start-match-btn" class="btn btn-tekken w-100 py-3"
+      style="border-color:var(--tekken-red);color:var(--tekken-red);font-weight:bold;">
+      FIGHT
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════ ГЛАВНЫЙ ЭКРАН ═══════════ -->
+<div class="counter-zone">
+  <div class="controls-top">
+    <button id="save-btn"       class="btn btn-tekken btn-save">💾 <span>СОХРАНИТЬ МАТЧ</span></button>
+    <button id="stats-btn"      class="btn btn-tekken" data-bs-toggle="modal" data-bs-target="#statsModal">📊 <span>СТАТИСТИКА</span></button>
+    <button id="change-room-btn" class="btn btn-tekken">🔄 <span>СМЕНИТЬ КОМНАТУ</span></button>
+    <button id="csv-btn"        class="btn btn-tekken">📥 <span>CSV</span></button>
+  </div>
+
+  <div id="left"  class="half left">
+    <div class="player-label" id="p1-label">БОЕЦ 1</div>
+    <div class="score" id="score-left">0</div>
+  </div>
+
+  <div id="right" class="half right">
+    <div class="player-label" id="p2-label">БОЕЦ 2</div>
+    <div class="score" id="score-right">0</div>
+  </div>
+
+  <div class="room-footer" id="room-indicator">
+    <span class="conn-dot" id="conn-dot"></span>КОМНАТА: —
+  </div>
+</div>
+
+<!-- ═══════════ МОДАЛ СТАТИСТИКИ ═══════════ -->
+<div class="modal fade" id="statsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content modal-stats-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="letter-spacing:2px;font-weight:bold;font-size:1rem;">ТАБЛИЦА ЛИДЕРОВ</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <h6 class="text-uppercase mb-3" style="color:#666;letter-spacing:1px;font-size:.8rem;">Винрейты Бойцов</h6>
+        <div id="leaderboard-zone" class="mb-4"></div>
+
+        <h6 class="text-uppercase mb-3" style="color:#666;letter-spacing:1px;font-size:.8rem;">История Матчей</h6>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Дата/Время</th>
+                <th>Бойцы</th>
+                <th>Счет</th>
+                <th>Победитель</th>
+              </tr>
+            </thead>
+            <tbody id="modal-history-log"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="clear-all-data" class="btn btn-danger btn-sm"
+          style="font-family:'Orbitron';font-size:.75rem;">ОЧИСТИТЬ КОМНАТУ</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"
+          style="font-family:'Orbitron';font-size:.75rem;">Закрыть</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-box"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── СОСТОЯНИЕ ───────────────────────────────────────────────────────────────
+let roomId  = '';
+let fighters = { left: '', right: '' };
+let scores   = { left: 0, right: 0 };
+
+// ─── DOM ─────────────────────────────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const setupScreen = $('setup-screen');
+const roomInput   = $('room-id-input');
+const p1Input     = $('p1-name-input');
+const p2Input     = $('p2-name-input');
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast-msg ${type}`;
+  el.textContent = msg;
+  $('toast-box').appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 2800);
+}
+
+// ─── СТАТУС ──────────────────────────────────────────────────────────────────
+function setStatus(state) {
+  // state: 'online' | 'offline' | 'syncing'
+  const dots = document.querySelectorAll('.conn-dot');
+  dots.forEach(d => { d.className = 'conn-dot' + (state === 'online' ? '' : ' ' + state); });
+  const labels = { online: 'СЕРВЕР ПОДКЛЮЧЕН', offline: 'СЕРВЕР НЕДОСТУПЕН', syncing: 'СИНХРОНИЗАЦИЯ...' };
+  const colors = { online: '#28a745', offline: '#dc3545', syncing: '#ffc107' };
+  $('server-status').innerHTML =
+    `<span class="conn-dot ${state === 'online' ? '' : state}"></span>` +
+    `<span style="color:${colors[state]}">${labels[state]}</span>`;
+}
+
+// ─── API ─────────────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  setStatus('syncing');
+  try {
+    const r = await fetch('/api' + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+    setStatus('online');
+    return data;
+  } catch (e) {
+    setStatus('offline');
+    throw e;
+  }
+}
+
+// ─── ИНИЦИАЛИЗАЦИЯ ───────────────────────────────────────────────────────────
+async function init() {
+  // Загрузить список комнат и бойцов
+  try {
+    const rooms = await api('/rooms');
+    setStatus('online');
+
+    // Чипы комнат
+    const list = $('known-rooms-list');
+    list.innerHTML = '';
+    rooms.forEach(r => {
+      const chip = document.createElement('div');
+      chip.className = 'room-chip';
+      chip.textContent = r;
+      chip.onclick = () => { roomInput.value = r; prefillRoom(r); };
+      list.appendChild(chip);
+    });
+
+    // Автодополнение бойцов (из всех комнат)
+    const names = new Set();
+    for (const r of rooms) {
+      const d = await api(`/room/${encodeURIComponent(r)}`);
+      d.matches.forEach(m => { names.add(m.p1); names.add(m.p2); });
+    }
+    const dl = $('fighters-list');
+    dl.innerHTML = '';
+    names.forEach(n => {
+      const o = document.createElement('option');
+      o.value = n;
+      dl.appendChild(o);
+    });
+  } catch { setStatus('offline'); }
+
+  // Проверить URL ?room=
+  const urlRoom = new URLSearchParams(location.search).get('room');
+  if (urlRoom) {
+    roomId = urlRoom;
+    roomInput.value = urlRoom;
+    roomInput.disabled = true;
+    await prefillRoom(urlRoom);
+
+    // Если оба имени заполнены — сразу в бой
+    if (p1Input.value && p2Input.value) {
+      fighters.left  = p1Input.value;
+      fighters.right = p2Input.value;
+      launchMatch();
+      return;
+    }
+  }
+
+  setupScreen.classList.remove('d-none');
+}
+
+// Подставить последних бойцов комнаты
+async function prefillRoom(rId) {
+  try {
+    const data = await api(`/room/${encodeURIComponent(rId)}`);
+    if (data.matches.length > 0) {
+      const last = data.matches[0]; // DESC
+      p1Input.value = last.p1;
+      p2Input.value = last.p2;
+      toast(`Комната «${rId}» — бойцы загружены`, 'ok');
+    }
+  } catch {}
+}
+
+// ─── СТАРТ МАТЧА ─────────────────────────────────────────────────────────────
+function launchMatch() {
+  $('p1-label').textContent = fighters.left;
+  $('p2-label').textContent = fighters.right;
+  $('room-indicator').innerHTML =
+    `<span class="conn-dot" id="conn-dot"></span>КОМНАТА: ${roomId.toUpperCase()}`;
+  scores = { left: 0, right: 0 };
+  updateScoreUI();
+  setupScreen.classList.add('d-none');
+  history.pushState({}, '', `?room=${encodeURIComponent(roomId)}`);
+}
+
+$('start-match-btn').onclick = () => {
+  roomId         = roomInput.value.trim()  || 'default';
+  fighters.left  = p1Input.value.trim()   || 'БОЕЦ 1';
+  fighters.right = p2Input.value.trim()   || 'БОЕЦ 2';
+  launchMatch();
+};
+
+$('change-room-btn').onclick = async () => {
+  roomInput.disabled = false;
+  roomInput.value    = roomId;
+  p1Input.value      = fighters.left;
+  p2Input.value      = fighters.right;
+  setupScreen.classList.remove('d-none');
+  await init();
+};
+
+// ─── СЧЕТ ────────────────────────────────────────────────────────────────────
+function updateScoreUI() {
+  $('score-left').textContent  = scores.left;
+  $('score-right').textContent = scores.right;
+}
+
+function bindSide(id, side) {
+  const el = $(id);
+  el.addEventListener('click', e => {
+    if (e.button === 2) return;
+    scores[side]++;
+    updateScoreUI();
+  });
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    scores[side] = Math.max(0, scores[side] - 1);
+    updateScoreUI();
+  });
+  let t;
+  el.addEventListener('touchstart', () => {
+    t = setTimeout(() => {
+      scores[side] = Math.max(0, scores[side] - 1);
+      updateScoreUI();
+      if (navigator.vibrate) navigator.vibrate(50);
+    }, 600);
+  });
+  el.addEventListener('touchend',  () => clearTimeout(t));
+  el.addEventListener('touchmove', () => clearTimeout(t));
+}
+
+// ─── СОХРАНИТЬ МАТЧ ──────────────────────────────────────────────────────────
+$('save-btn').onclick = async e => {
+  e.stopPropagation();
+  if (!scores.left && !scores.right) { toast('Счёт 0:0 — нечего сохранять', 'err'); return; }
+
+  const winner = scores.left > scores.right
+    ? fighters.left
+    : scores.right > scores.left ? fighters.right : 'Ничья';
+
+  try {
+    await api('/match', {
+      method: 'POST',
+      body: JSON.stringify({
+        room_id: roomId, p1: fighters.left, p2: fighters.right,
+        score_p1: scores.left, score_p2: scores.right, winner
+      })
+    });
+    scores = { left: 0, right: 0 };
+    updateScoreUI();
+    toast(`✅ Матч сохранён — победитель: ${winner}`, 'ok');
+  } catch (err) {
+    toast('❌ Ошибка: ' + err.message, 'err');
+  }
+};
+
+// ─── СТАТИСТИКА ──────────────────────────────────────────────────────────────
+$('stats-btn').onclick = loadStats;
+
+async function loadStats() {
+  const histBody = $('modal-history-log');
+  const lbZone   = $('leaderboard-zone');
+  histBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Загрузка...</td></tr>';
+  lbZone.innerHTML   = '';
+
+  try {
+    const [hist, stats] = await Promise.all([
+      api(`/room/${encodeURIComponent(roomId)}`),
+      api(`/room/${encodeURIComponent(roomId)}/stats`)
+    ]);
+
+    // Лидерборд
+    lbZone.innerHTML = '';
+    if (!stats.length) {
+      lbZone.innerHTML = '<div class="text-muted text-center py-2">Статистика пуста.</div>';
+    } else {
+      stats.forEach(p => {
+        const wr = p.total > 0 ? Math.round((p.wins / p.total) * 100) : 0;
+        const d  = document.createElement('div');
+        d.className = 'stat-badge';
+        d.innerHTML = `
+          <span style="font-weight:bold;max-width:50%;overflow:hidden;text-overflow:ellipsis">${p.fighter}</span>
+          <span>${p.wins}W - ${p.total - p.wins}L — <span style="color:#28a745">${wr}% WR</span></span>`;
+        lbZone.appendChild(d);
+      });
+    }
+
+    // История
+    histBody.innerHTML = '';
+    if (!hist.matches.length) {
+      histBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Матчей нет.</td></tr>';
+    } else {
+      hist.matches.forEach(m => {
+        const winColor = m.winner === m.p1 ? 'var(--tekken-red)'
+                       : m.winner === m.p2 ? 'var(--tekken-blue)' : '#fff';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="font-size:.8rem">${m.played_at}</td>
+          <td><span style="color:var(--tekken-red)">${m.p1}</span> vs
+              <span style="color:var(--tekken-blue)">${m.p2}</span></td>
+          <td>${m.score_p1}:${m.score_p2}</td>
+          <td style="font-weight:bold;color:${winColor}">${m.winner}</td>`;
+        histBody.appendChild(tr);
+      });
+    }
+  } catch (err) {
+    histBody.innerHTML = `<tr><td colspan="4" class="text-center" style="color:var(--tekken-red)">Ошибка: ${err.message}</td></tr>`;
+  }
+}
+
+// ─── ОЧИСТИТЬ КОМНАТУ ────────────────────────────────────────────────────────
+$('clear-all-data').onclick = async () => {
+  if (!confirm(`Удалить ВСЮ историю комнаты «${roomId}»?`)) return;
+  try {
+    await api(`/room/${encodeURIComponent(roomId)}`, { method: 'DELETE' });
+    scores = { left: 0, right: 0 };
+    updateScoreUI();
+    toast('Комната очищена', 'ok');
+    await loadStats();
+    bootstrap.Modal.getInstance($('statsModal'))?.hide();
+  } catch (err) {
+    toast('Ошибка: ' + err.message, 'err');
+  }
+};
+
+// ─── СКАЧАТЬ CSV ─────────────────────────────────────────────────────────────
+$('csv-btn').onclick = e => {
+  e.stopPropagation();
+  window.location.href = `/api/room/${encodeURIComponent(roomId)}/csv`;
+};
+
+// ─── СТАРТ ───────────────────────────────────────────────────────────────────
+bindSide('left',  'left');
+bindSide('right', 'right');
+init();
+</script>
+</body>
+</html>

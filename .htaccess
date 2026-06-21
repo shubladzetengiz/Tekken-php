@@ -1,0 +1,18 @@
+Options -Indexes
+RewriteEngine On
+
+# Защита БД
+<FilesMatch "\.sqlite$">
+    Order deny,allow
+    Deny from all
+</FilesMatch>
+
+# Статические файлы — отдаём напрямую
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# /api/* → api/index.php, передаём PATH_INFO
+RewriteRule ^api/(.*)$ api/index.php/$1 [L,QSA]
+
+# Всё остальное → index.html
+RewriteRule ^ index.html [L]
