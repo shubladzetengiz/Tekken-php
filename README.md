@@ -90,6 +90,47 @@ systemctl restart apache2
 
 ---
 
+## 📄 Содержимое .htaccess файлов
+
+### tekken/.htaccess
+
+```apache
+Options -Indexes
+RewriteEngine On
+
+# Защита БД
+<FilesMatch "\.sqlite$">
+    Order deny,allow
+    Deny from all
+</FilesMatch>
+
+# Статические файлы — отдаём напрямую
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# /api/* → api/index.php, передаём PATH_INFO
+RewriteRule ^api/(.*)$ api/index.php/$1 [L,QSA]
+
+# Всё остальное → index.html
+RewriteRule ^ index.html [L]
+```
+
+### tekken/api/.htaccess
+
+```apache
+RewriteEngine On
+RewriteRule ^ index.php [L,QSA]
+```
+
+### tekken/db/.htaccess
+
+```apache
+Order deny,allow
+Deny from all
+```
+
+---
+
 ## 🌐 Использование
 
 Открыть в браузере с любого устройства в сети:
@@ -121,8 +162,6 @@ http://[IP_сервера]/tekken/?room=pool_a
 ---
 
 ## 🔌 API Endpoints
-
-Все запросы идут через `/api/` — можно использовать для интеграции с другими системами.
 
 | Метод    | URL                       | Описание                        |
 |----------|---------------------------|---------------------------------|
